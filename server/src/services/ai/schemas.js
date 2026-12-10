@@ -15,7 +15,7 @@ export const topicSuggestionsResponseSchema = z.object({
             })
           )
           .min(1)
-          .max(10),
+          .max(25),
       })
     )
     .min(1),

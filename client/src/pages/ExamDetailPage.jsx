@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { LuArrowLeft, LuTrash2 } from "react-icons/lu";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { LuArrowLeft, LuCircleAlert, LuRefreshCw, LuTrash2 } from "react-icons/lu";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { deleteExam, getExam } from "../api/examApi.js";
 import { getExamReadiness } from "../api/reportApi.js";
@@ -11,8 +11,10 @@ import {
 } from "../api/taskApi.js";
 import { updateTopicConfidence } from "../api/topicApi.js";
 import { Alert } from "../components/common/Alert.jsx";
+import { Button } from "../components/common/Button.jsx";
 import { IconButton } from "../components/common/IconButton.jsx";
 import { Spinner } from "../components/common/Spinner.jsx";
+import { RegenerateScheduleModal } from "../features/planner/RegenerateScheduleModal.jsx";
 import { ScheduleBoard } from "../features/planner/ScheduleBoard.jsx";
 import { ReadinessCard } from "../features/reports/ReadinessCard.jsx";
 import { ConfidencePromptModal } from "../features/topics/ConfidencePromptModal.jsx";
@@ -47,6 +49,30 @@ export function ExamDetailPage() {
   const [savingConfidence, setSavingConfidence] = useState(false);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [staleMessage, setStaleMessage] = useState(() => {
+    try {
+      return sessionStorage.getItem(`exam:${id}:staleSchedule`) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [showRegenerateModal, setShowRegenerateModal] = useState(false);
+
+  const persistStaleMessage = useCallback(
+    (msg) => {
+      setStaleMessage(msg);
+      try {
+        if (msg) {
+          sessionStorage.setItem(`exam:${id}:staleSchedule`, msg);
+        } else {
+          sessionStorage.removeItem(`exam:${id}:staleSchedule`);
+        }
+      } catch {
+        // Ignore storage errors in restricted browsing modes.
+      }
+    },
+    [id]
+  );
 
   const loadExamData = useCallback(async () => {
     setError("");
@@ -82,17 +108,42 @@ export function ExamDetailPage() {
     setGenerating(true);
     try {
       const result = await generatePlan(id);
-      setTasks(result.tasks || []);
-      setPriorities(result.priorities || []);
+      const nextTasks = result.tasks || [];
+      const nextPriorities = result.priorities || [];
+      setTasks(nextTasks);
+      setPriorities(nextPriorities);
       setWarnings(result.warnings || []);
       setUncoveredTopics(result.uncoveredTopics || []);
       setAutoAdjustedCount(0);
+      persistStaleMessage("");
+      setShowRegenerateModal(false);
       setActiveTab("schedule");
+      setRebalanceNotice(
+        `Schedule regenerated for ${nextPriorities.length || exam?.topics?.length || 0} topic(s) (${nextTasks.length} sessions).`
+      );
+      try {
+        const [examData, readinessData] = await Promise.all([
+          getExam(id),
+          getExamReadiness(id),
+        ]);
+        setExam(examData);
+        setReadiness(readinessData);
+      } catch {
+        // Keep existing exam and readiness if background refresh fails.
+      }
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to generate schedule"));
     } finally {
       setGenerating(false);
     }
+  }
+
+  function handleTopicsMutated(summary) {
+    if (tasks.length === 0) return;
+    persistStaleMessage(
+      summary || "Your topics changed after this schedule was generated."
+    );
+    setShowRegenerateModal(true);
   }
 
   async function handleReschedule() {
@@ -106,6 +157,8 @@ export function ExamDetailPage() {
       setWarnings(result.warnings || []);
       setUncoveredTopics(result.uncoveredTopics || []);
       setAutoAdjustedCount(result.missedCountUpdated || 0);
+      persistStaleMessage("");
+      setShowRegenerateModal(false);
       setRebalanceNotice(
         result.missedCountUpdated > 0
           ? `Rebalanced ${result.missedCountUpdated} overdue task(s) and updated your timeline from today.`
@@ -180,6 +233,21 @@ export function ExamDetailPage() {
     }
   }
 
+  const hasUnscheduledTopics = useMemo(() => {
+    if (!exam?.topics?.length || tasks.length === 0) return false;
+    const scheduledIds = new Set(tasks.map((t) => t.topic_id));
+    const uncoveredIds = new Set(uncoveredTopics.map((u) => u.topicId));
+    return exam.topics.some(
+      (topic) =>
+        Number(topic.est_minutes || 0) > Number(topic.done_minutes || 0) &&
+        !scheduledIds.has(topic.id) &&
+        !uncoveredIds.has(topic.id)
+    );
+  }, [exam?.topics, tasks, uncoveredTopics]);
+
+  const scheduleNeedsRegeneration =
+    tasks.length > 0 && (Boolean(staleMessage) || hasUnscheduledTopics);
+
   if (loading) {
     return <Spinner label="Loading exam setup..." />;
   }
@@ -253,6 +321,47 @@ export function ExamDetailPage() {
 
       <Alert message={error} />
 
+      {scheduleNeedsRegeneration && (
+        <div
+          role="status"
+          style={{ backgroundColor: "#FBF0C4" }}
+          className="flex flex-col gap-3 rounded-[12px] border-2 border-[var(--ink)] px-4 py-3 shadow-[2px_3px_0_var(--ink)] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2.5">
+            <span
+              style={{ backgroundColor: "var(--hl)" }}
+              className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[var(--ink)] text-[var(--ink)]"
+            >
+              <LuCircleAlert size={16} aria-hidden="true" />
+            </span>
+            <div className="text-[13px] text-[var(--ink)]">
+              <p className="font-bold">
+                Topics changed — can you regenerate your schedule?
+              </p>
+              <p className="text-[var(--muted)]">
+                {staleMessage ||
+                  "New or updated topics are not reflected in your existing schedule yet."}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="chalk"
+            size="sm"
+            onClick={handleGeneratePlan}
+            disabled={generating || rebalancing}
+            className="shrink-0"
+          >
+            <LuRefreshCw
+              size={16}
+              className={generating ? "nb-spin" : ""}
+              aria-hidden="true"
+            />
+            {generating ? "Regenerating..." : "Regenerate schedule"}
+          </Button>
+        </div>
+      )}
+
       <ReadinessCard readiness={readiness} />
 
       <div className="flex flex-wrap gap-2.5">
@@ -300,6 +409,7 @@ export function ExamDetailPage() {
             topics={exam.topics}
             autoSuggest={autoSuggestOnOpen || exam.topics.length === 0}
             onTopicsChanged={loadExamData}
+            onTopicsMutated={handleTopicsMutated}
           />
         )}
       </section>
@@ -310,6 +420,14 @@ export function ExamDetailPage() {
         saving={savingConfidence}
         onSubmit={handleSaveConfidence}
         onClose={() => setConfidenceTarget(null)}
+      />
+
+      <RegenerateScheduleModal
+        open={showRegenerateModal}
+        changeSummary={staleMessage}
+        regenerating={generating}
+        onRegenerate={handleGeneratePlan}
+        onClose={() => setShowRegenerateModal(false)}
       />
     </div>
   );

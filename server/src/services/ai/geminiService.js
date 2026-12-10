@@ -9,7 +9,7 @@ import {
 } from "./schemas.js";
 import { getCatalogTopicsForSubject } from "./subjectTopicsCatalog.js";
 
-const AI_TIMEOUT_MS = 10000;
+const AI_TIMEOUT_MS = 15000;
 
 function extractOutputText(interaction) {
   if (interaction?.output_text) {
@@ -93,9 +93,11 @@ export async function suggestTopicsForExam({ exam, subjects }) {
   );
 
   const matched = [];
+  const matchedIds = new Set();
   for (const group of aiResult.suggestions) {
     const subject = subjectByName.get(group.subjectName.trim().toLowerCase());
-    if (!subject) continue;
+    if (!subject || matchedIds.has(subject.id)) continue;
+    matchedIds.add(subject.id);
     matched.push({
       subjectId: subject.id,
       subjectName: subject.name,
@@ -115,6 +117,11 @@ export async function suggestTopicsForExam({ exam, subjects }) {
       source: "fallback",
       suggestions: buildFallbackTopicSuggestions(subjects),
     };
+  }
+
+  const missingSubjects = subjects.filter((s) => !matchedIds.has(s.id));
+  if (missingSubjects.length > 0) {
+    matched.push(...buildFallbackTopicSuggestions(missingSubjects));
   }
 
   return {

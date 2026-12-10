@@ -93,4 +93,28 @@ describe("Daily study scheduler", () => {
     expect(lastTwoDays.length).toBeGreaterThan(0);
     expect(lastTwoDays.every((t) => t.task_type === "revision" || t.task_type === "mock")).toBe(true);
   });
+
+  it("includes topics from newly added subjects on day 1 even when weak subjects have higher priority", () => {
+    const result = generateStudySchedule({
+      exam: { id: 1, exam_date: "2026-12-25", daily_minutes: 120 },
+      subjects: [
+        { id: 1, name: "Math", is_weak: true },
+        { id: 2, name: "DSA", is_weak: true },
+        { id: 3, name: "Physics", is_weak: false },
+        { id: 4, name: "DBMS", is_weak: false },
+      ],
+      topics: [
+        { id: 1, subject_id: 1, name: "Calculus", weight: 5, est_minutes: 120, done_minutes: 0, confidence: 2, is_weak: true },
+        { id: 2, subject_id: 2, name: "Graphs", weight: 5, est_minutes: 120, done_minutes: 0, confidence: 2, is_weak: true },
+        { id: 3, subject_id: 3, name: "Optics", weight: 3, est_minutes: 90, done_minutes: 0, confidence: 3, is_weak: false },
+        { id: 4, subject_id: 4, name: "Normalization", weight: 3, est_minutes: 90, done_minutes: 0, confidence: 3, is_weak: false },
+      ],
+      today: "2026-12-10",
+    });
+
+    const dayOneTopicIds = new Set(
+      result.tasks.filter((t) => t.task_date === "2026-12-10").map((t) => t.topic_id)
+    );
+    expect(dayOneTopicIds).toEqual(new Set([1, 2, 3, 4]));
+  });
 });

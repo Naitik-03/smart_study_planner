@@ -22,7 +22,9 @@ export async function updateTopicConfidence(topicId, rating) {
 
 export async function suggestTopics(examId, subjectId) {
   const payload = subjectId ? { subjectId } : {};
-  const { data } = await axiosClient.post(`/exams/${examId}/topics/suggest`, payload);
+  const { data } = await axiosClient.post(`/exams/${examId}/topics/suggest`, payload, {
+    timeout: 25000,
+  });
   return data;
 }
 

@@ -25,8 +25,23 @@ describe("Gemini AI fallback and privacy", () => {
 
     expect(result.source).toBe("fallback");
     expect(result.suggestions).toHaveLength(2);
+    expect(result.suggestions[0].topics.length).toBeGreaterThanOrEqual(8);
     expect(result.suggestions[0].topics.some((t) => t.name.includes("Kinematics"))).toBe(true);
     expect(result.suggestions[1].topics.some((t) => t.name.includes("Normalization"))).toBe(true);
+  });
+
+  it("combines all matching subject domains for compound subject names", async () => {
+    const result = await suggestTopicsForExam({
+      exam: { title: "CS Core", goal: "Master syllabus", daily_minutes: 120 },
+      subjects: [{ id: 10, name: "Datascience and Algorithms", is_weak: false }],
+    });
+
+    expect(result.source).toBe("fallback");
+    expect(result.suggestions).toHaveLength(1);
+    const topicNames = result.suggestions[0].topics.map((t) => t.name);
+    expect(topicNames.some((n) => n.includes("Dynamic Programming"))).toBe(true);
+    expect(topicNames.some((n) => n.includes("Data Cleaning, EDA"))).toBe(true);
+    expect(topicNames.length).toBeGreaterThanOrEqual(15);
   });
 
   it("falls back to template weekly summary when Gemini is unavailable", async () => {

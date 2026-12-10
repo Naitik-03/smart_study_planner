@@ -11,7 +11,7 @@ export function buildTopicSuggestionPrompt({ title, goal, dailyMinutes, subjects
     `Daily study time: ${dailyMinutes} minutes`,
     "Subjects:",
     subjectLines,
-    "Return 3 to 5 focused topics per subject with exam weight (1 to 5), estimated minutes (30 to 180), and a concise 1-sentence reason.",
+    "Return a complete, comprehensive list of all key syllabus topics for each subject (typically 8 to 15 distinct topics per subject, covering every major unit and concept needed for the exam; for combined subject names, include topics for every part) with exam weight (1 to 5), estimated minutes (30 to 180), and a concise 1-sentence reason.",
   ].join("\n");
 }
 

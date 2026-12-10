@@ -119,29 +119,49 @@ export function ScheduleBoard({
         <div className="flex flex-wrap items-center gap-2">
           {tasks.length > 0 ? (
             <>
-              <IconButton
-                icon={LuScale}
-                label="Rebalance missed tasks"
-                variant="ghost"
-                size="md"
-                onClick={onReschedule}
-                disabled={rebalancing || generating}
-              />
-              <IconButton
-                icon={LuRefreshCw}
-                label="Regenerate schedule"
-                variant="primary"
-                size="md"
-                onClick={onGenerate}
-                disabled={generating || rebalancing}
-              />
+              {rebalancing ? (
+                <Button type="button" variant="ghost" disabled className="text-[13px]">
+                  <LuScale size={18} aria-hidden="true" />
+                  Rebalancing...
+                </Button>
+              ) : (
+                <IconButton
+                  icon={LuScale}
+                  label="Rebalance missed tasks"
+                  variant="ghost"
+                  size="md"
+                  onClick={onReschedule}
+                  disabled={generating}
+                />
+              )}
+
+              {generating ? (
+                <Button type="button" variant="primary" disabled className="text-[13px]">
+                  <LuRefreshCw size={18} className="nb-spin" aria-hidden="true" />
+                  Regenerating...
+                </Button>
+              ) : (
+                <IconButton
+                  icon={LuRefreshCw}
+                  label="Regenerate schedule"
+                  variant="primary"
+                  size="md"
+                  onClick={onGenerate}
+                  disabled={rebalancing}
+                />
+              )}
             </>
           ) : (
             <Button
-              icon={LuRefreshCw}
+              type="button"
               onClick={onGenerate}
               disabled={generating || rebalancing}
             >
+              <LuRefreshCw
+                size={18}
+                className={generating ? "nb-spin" : ""}
+                aria-hidden="true"
+              />
               {generating ? "Generating plan..." : "Generate schedule"}
             </Button>
           )}

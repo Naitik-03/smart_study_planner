@@ -123,7 +123,8 @@ export function generateStudySchedule({
 
   const tasks = [];
 
-  for (const date of studyDates) {
+  for (let studyDateIndex = 0; studyDateIndex < studyDates.length; studyDateIndex += 1) {
+    const date = studyDates[studyDateIndex];
     const topicDayCount = new Map(occupiedTopicsByDate.get(date) || []);
     const subjectDayCount = new Map(occupiedSubjectsByDate.get(date) || []);
     let usedSlots = occupiedSlotsByDate.get(date) || 0;
@@ -159,6 +160,20 @@ export function generateStudySchedule({
       );
     };
 
+    const scheduleStudyCandidate = (candidate) => {
+      const state = stateByTopicId.get(candidate.id);
+      recordSlot(candidate, "study");
+      state.remainingSlots -= 1;
+      state.remainingMinutes = Math.max(0, state.remainingMinutes - SLOT_MINUTES);
+
+      if (state.remainingSlots === 0 && !state.nextRevisionDate) {
+        const firstRev = addDays(date, getIntervalForStage(state.revisionStage));
+        if (firstRev <= exam.exam_date) {
+          state.nextRevisionDate = firstRev;
+        }
+      }
+    };
+
     const maxRevisionSlots = Math.max(1, Math.floor(slotsPerDay * DUE_REVISION_SLOT_RATIO));
     let revisionSlotsUsed = 0;
 
@@ -177,6 +192,40 @@ export function generateStudySchedule({
       state.nextRevisionDate = nextDue <= exam.exam_date ? nextDue : null;
     }
 
+    // Ensure every active subject gets fair early exposure instead of waiting days behind higher-priority subjects.
+    const activeSubjects = Array.from(
+      new Set(
+        ranked
+          .filter((item) => stateByTopicId.get(item.id).remainingSlots > 0)
+          .map((item) => item.subject_id)
+      )
+    );
+
+    if (enforceSubjectCap && activeSubjects.length >= 2) {
+      const startOffset = studyDateIndex % activeSubjects.length;
+      const rotatedSubjects = [
+        ...activeSubjects.slice(startOffset),
+        ...activeSubjects.slice(0, startOffset),
+      ];
+
+      for (const subId of rotatedSubjects) {
+        if (usedSlots >= slotsPerDay) break;
+        if ((subjectDayCount.get(subId) || 0) > 0) continue;
+
+        const candidate = ranked.find((item) => {
+          if (item.subject_id !== subId) return false;
+          const state = stateByTopicId.get(item.id);
+          if (state.remainingSlots <= 0) return false;
+          if ((topicDayCount.get(item.id) || 0) >= MAX_TOPIC_SLOTS_PER_DAY) return false;
+          return canUseSubject(item.subject_id);
+        });
+
+        if (candidate) {
+          scheduleStudyCandidate(candidate);
+        }
+      }
+    }
+
     while (usedSlots < slotsPerDay) {
       const candidate = ranked.find((item) => {
         const state = stateByTopicId.get(item.id);
@@ -187,17 +236,7 @@ export function generateStudySchedule({
 
       if (!candidate) break;
 
-      const state = stateByTopicId.get(candidate.id);
-      recordSlot(candidate, "study");
-      state.remainingSlots -= 1;
-      state.remainingMinutes = Math.max(0, state.remainingMinutes - SLOT_MINUTES);
-
-      if (state.remainingSlots === 0 && !state.nextRevisionDate) {
-        const firstRev = addDays(date, getIntervalForStage(state.revisionStage));
-        if (firstRev <= exam.exam_date) {
-          state.nextRevisionDate = firstRev;
-        }
-      }
+      scheduleStudyCandidate(candidate);
     }
   }
 

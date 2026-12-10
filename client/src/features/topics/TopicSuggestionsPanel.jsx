@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LuLightbulb, LuListPlus, LuX } from "react-icons/lu";
+import { LuLightbulb, LuListPlus, LuLoaderCircle, LuX } from "react-icons/lu";
 import { addTopics, suggestTopics } from "../../api/topicApi.js";
 import { Alert } from "../../components/common/Alert.jsx";
 import { Button } from "../../components/common/Button.jsx";
@@ -143,6 +143,7 @@ export function TopicSuggestionsPanel({
               setSelectedSubjectFilter(nextVal);
               fetchSuggestionsFor(nextVal === "all" ? undefined : Number(nextVal));
             }}
+            disabled={loading || saving || subjects.length === 0}
             className="nb-input w-auto py-1.5 text-[13px]"
           >
             <option value="all">All subjects</option>
@@ -153,20 +154,32 @@ export function TopicSuggestionsPanel({
             ))}
           </select>
 
-          <IconButton
-            icon={LuLightbulb}
-            label={loading ? "Loading topic suggestions" : "Suggest topics"}
-            variant="chalk"
-            size="md"
-            onClick={() =>
-              fetchSuggestionsFor(
-                selectedSubjectFilter === "all"
-                  ? undefined
-                  : Number(selectedSubjectFilter)
-              )
-            }
-            disabled={loading || saving || subjects.length === 0}
-          />
+          {loading ? (
+            <Button
+              type="button"
+              variant="chalk"
+              disabled
+              className="text-[13px]"
+            >
+              <LuLoaderCircle size={18} className="nb-spin" aria-hidden="true" />
+              Waiting for topics...
+            </Button>
+          ) : (
+            <IconButton
+              icon={LuLightbulb}
+              label="Suggest topics"
+              variant="chalk"
+              size="md"
+              onClick={() =>
+                fetchSuggestionsFor(
+                  selectedSubjectFilter === "all"
+                    ? undefined
+                    : Number(selectedSubjectFilter)
+                )
+              }
+              disabled={saving || subjects.length === 0}
+            />
+          )}
         </div>
       </div>
 
@@ -197,7 +210,7 @@ export function TopicSuggestionsPanel({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="max-h-[440px] space-y-2 overflow-y-auto pr-1">
             {drafts.map((item) => (
               <div
                 key={item.key}

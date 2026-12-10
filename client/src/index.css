@@ -38,9 +38,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    *:not(.nb-spin),
+    *:not(.nb-spin)::before,
+    *:not(.nb-spin)::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
@@ -216,6 +216,11 @@
     outline-offset: 0;
   }
 
+  .nb-input::-ms-reveal,
+  .nb-input::-ms-clear {
+    display: none;
+  }
+
   .sticky-note {
     padding: 12px 14px;
     border-radius: 4px;
@@ -293,18 +298,21 @@
   }
 
   .nb-type-study {
-    background-color: #E7C98C;
-    color: var(--ink);
+    background-color: #D6E4F0;
+    color: #1F3B5C;
+    border-color: #1F3B5C;
   }
 
   .nb-type-revision {
-    background-color: #D9A66F;
-    color: var(--ink);
+    background-color: #E7DCF2;
+    color: #4A2E6B;
+    border-color: #4A2E6B;
   }
 
   .nb-type-mock {
     background-color: var(--leather);
     color: var(--hl);
+    border-color: var(--ink);
   }
 
   .nb-progress-track {
@@ -417,5 +425,21 @@
 
   .nb-loader-sweep {
     animation: nbLineSweep 5.5s ease-in-out infinite;
+  }
+
+  @keyframes nbSpin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .nb-spin {
+    display: inline-block;
+    flex-shrink: 0;
+    transform-origin: center;
+    animation: nbSpin 0.9s linear infinite;
   }
 }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { LuPlus, LuTrash2, LuVideo } from "react-icons/lu";
+import { LuCheck, LuPencil, LuPlus, LuTrash2, LuVideo, LuX } from "react-icons/lu";
 import { addSubject } from "../../api/examApi.js";
 import {
   addTopics,
   deleteTopic,
+  updateTopic,
   updateTopicConfidence,
 } from "../../api/topicApi.js";
 import { Alert } from "../../components/common/Alert.jsx";
@@ -19,6 +20,7 @@ export function TopicManager({
   topics,
   autoSuggest = false,
   onTopicsChanged,
+  onTopicsMutated,
 }) {
   const [newSubjectName, setNewSubjectName] = useState("");
   const [newSubjectWeak, setNewSubjectWeak] = useState(false);
@@ -32,6 +34,11 @@ export function TopicManager({
   const [confidence, setConfidence] = useState(3);
   const [submitting, setSubmitting] = useState(false);
   const [busyTopicId, setBusyTopicId] = useState(null);
+  const [editingTopicId, setEditingTopicId] = useState(null);
+  const [editName, setEditName] = useState("");
+  const [editWeight, setEditWeight] = useState(3);
+  const [editMinutes, setEditMinutes] = useState(60);
+  const [editConfidence, setEditConfidence] = useState(3);
   const [expandedVideoTopicId, setExpandedVideoTopicId] = useState(null);
   const [error, setError] = useState("");
 
@@ -71,10 +78,11 @@ export function TopicManager({
     setSubmitting(true);
 
     try {
+      const trimmedName = name.trim();
       await addTopics(examId, [
         {
           subjectId: Number(subjectId),
-          name: name.trim(),
+          name: trimmedName,
           weight: Number(weight),
           estMinutes: Number(estMinutes),
           confidence: Number(confidence),
@@ -82,10 +90,48 @@ export function TopicManager({
       ]);
       setName("");
       await onTopicsChanged();
+      onTopicsMutated?.(`Added topic "${trimmedName}".`);
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to add topic"));
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function startEditing(topic) {
+    setError("");
+    setEditingTopicId(topic.id);
+    setEditName(topic.name);
+    setEditWeight(topic.weight);
+    setEditMinutes(topic.est_minutes);
+    setEditConfidence(topic.confidence);
+  }
+
+  function cancelEditing() {
+    setEditingTopicId(null);
+  }
+
+  async function handleSaveEdit(event, topicId) {
+    event.preventDefault();
+    const trimmed = editName.trim();
+    if (!trimmed) return;
+
+    setError("");
+    setBusyTopicId(topicId);
+    try {
+      await updateTopic(topicId, {
+        name: trimmed,
+        weight: Number(editWeight),
+        estMinutes: Number(editMinutes),
+        confidence: Number(editConfidence),
+      });
+      setEditingTopicId(null);
+      await onTopicsChanged();
+      onTopicsMutated?.(`Updated topic "${trimmed}".`);
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to update topic"));
+    } finally {
+      setBusyTopicId(null);
     }
   }
 
@@ -102,12 +148,14 @@ export function TopicManager({
     }
   }
 
-  async function handleDelete(topicId) {
+  async function handleDelete(topic) {
     setError("");
-    setBusyTopicId(topicId);
+    setBusyTopicId(topic.id);
     try {
-      await deleteTopic(topicId);
+      await deleteTopic(topic.id);
+      if (editingTopicId === topic.id) setEditingTopicId(null);
       await onTopicsChanged();
+      onTopicsMutated?.(`Removed topic "${topic.name}".`);
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to remove topic"));
     } finally {
@@ -160,7 +208,10 @@ export function TopicManager({
         existingTopics={topics}
         autoLoad={autoSuggest}
         targetSubject={suggestTargetSubject}
-        onTopicsSaved={onTopicsChanged}
+        onTopicsSaved={async () => {
+          await onTopicsChanged();
+          onTopicsMutated?.("New suggested topics were added to this exam.");
+        }}
       />
 
       <form onSubmit={handleAddTopic} className="plain-card space-y-4">
@@ -334,6 +385,16 @@ export function TopicManager({
                     </label>
 
                     <IconButton
+                      icon={LuPencil}
+                      label="Edit topic"
+                      variant={editingTopicId === topic.id ? "chalk" : "ghost"}
+                      disabled={busyTopicId === topic.id}
+                      onClick={() =>
+                        editingTopicId === topic.id ? cancelEditing() : startEditing(topic)
+                      }
+                    />
+
+                    <IconButton
                       icon={LuVideo}
                       label={isVideoOpen ? "Hide topic videos" : "Show topic videos"}
                       variant={isVideoOpen ? "chalk" : "ghost"}
@@ -347,10 +408,94 @@ export function TopicManager({
                       label="Delete topic"
                       variant="danger"
                       disabled={busyTopicId === topic.id}
-                      onClick={() => handleDelete(topic.id)}
+                      onClick={() => handleDelete(topic)}
                     />
                   </div>
                 </div>
+
+                {editingTopicId === topic.id && (
+                  <form
+                    onSubmit={(e) => handleSaveEdit(e, topic.id)}
+                    className="mt-3 grid gap-2.5 rounded-[10px] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 md:grid-cols-6 md:items-end"
+                  >
+                    <div className="md:col-span-2">
+                      <label className="mb-1 block text-[11px] font-semibold text-[var(--muted)]">
+                        Topic name
+                      </label>
+                      <input
+                        type="text"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        required
+                        className="nb-input py-1 text-[13px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-[var(--muted)]">
+                        Weight (1-5)
+                      </label>
+                      <select
+                        value={editWeight}
+                        onChange={(e) => setEditWeight(e.target.value)}
+                        className="nb-input py-1 text-[13px]"
+                      >
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-[var(--muted)]">
+                        Est. minutes
+                      </label>
+                      <input
+                        type="number"
+                        min={15}
+                        max={600}
+                        step={15}
+                        value={editMinutes}
+                        onChange={(e) => setEditMinutes(e.target.value)}
+                        required
+                        className="nb-input py-1 text-[13px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-[var(--muted)]">
+                        Confidence
+                      </label>
+                      <select
+                        value={editConfidence}
+                        onChange={(e) => setEditConfidence(e.target.value)}
+                        className="nb-input py-1 text-[13px]"
+                      >
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <IconButton
+                        icon={LuX}
+                        label="Cancel edit"
+                        variant="ghost"
+                        onClick={cancelEditing}
+                        disabled={busyTopicId === topic.id}
+                      />
+                      <Button
+                        type="submit"
+                        size="sm"
+                        icon={LuCheck}
+                        disabled={busyTopicId === topic.id}
+                      >
+                        Save
+                      </Button>
+                    </div>
+                  </form>
+                )}
 
                 {isVideoOpen && (
                   <TopicVideoDropdown topicId={topic.id} topicName={topic.name} />
