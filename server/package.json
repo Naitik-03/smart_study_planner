@@ -1,0 +1,31 @@
+{
+  "name": "smart-learning-planner-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "vitest run",
+    "db:setup": "node database/setup.js",
+    "db:seed": "node database/setup.js --seed"
+  },
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.0.0",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.14.0",
+    "node-cron": "^4.6.0",
+    "socket.io": "^4.8.4",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.0",
+    "vitest": "^4.0.0"
+  }
+}
