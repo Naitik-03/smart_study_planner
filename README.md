@@ -2,6 +2,8 @@
 
 An adaptive full-stack study planner built with **React, Tailwind CSS, Axios, Node.js, Express, and MySQL 8** (a MERN-style stack with **MySQL replacing MongoDB**). Students enter an exam date, study goal, weak subjects, and daily available minutes to receive a deterministic daily schedule, prioritized topic queue, spaced-repetition revision timetable, weekly study report, and explainable exam readiness estimate.
 
+**Live Demo:** [https://smart-study-planner-phi-dusky.vercel.app/](https://smart-study-planner-phi-dusky.vercel.app/)
+
 ## Key Capabilities
 
 - **Deterministic Scheduling Engine:** Multi-factor topic priority scoring, 30-minute (25m focus / 5m break) slot allocation, subject-balance caps, spaced repetition intervals (`[1, 3, 7, 14, 30]` days), and idempotent MySQL-transactional auto-rescheduling for missed work.
